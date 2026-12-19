@@ -1,4 +1,3 @@
-
 import pytest
 
 from datapilot.scraping.models import ScrapeTarget

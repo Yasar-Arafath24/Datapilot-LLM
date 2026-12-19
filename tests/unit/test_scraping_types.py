@@ -1,4 +1,3 @@
-
 from datapilot.scraping.types import ScrapeRecord
 
 

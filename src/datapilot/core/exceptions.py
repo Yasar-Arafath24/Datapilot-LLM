@@ -1,4 +1,3 @@
-
 class DataPilotError(Exception):
     """Base exception for all DataPilot AI application errors."""
 

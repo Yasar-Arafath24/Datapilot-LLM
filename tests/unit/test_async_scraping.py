@@ -1,4 +1,3 @@
-
 import asyncio
 import time
 
@@ -13,14 +12,12 @@ from datapilot.scraping.models import ScrapeTarget
 
 
 class MockScraper(BaseScraper):
-
     def scrape(self, target: ScrapeTarget) -> str:
         time.sleep(0.2)
         return f"Content from {target.url}"
 
 
 class EmptyScraper(BaseScraper):
-
     def scrape(self, target: ScrapeTarget) -> str:
         return ""
 

@@ -1,4 +1,3 @@
-
 import pytest
 
 from datapilot.core.exceptions import ScrapingError
@@ -8,31 +7,26 @@ from datapilot.scraping.runner import execute_scrape
 
 
 class SuccessfulScraper(BaseScraper):
-
     def scrape(self, target: ScrapeTarget) -> str:
         return "Extracted website content"
 
 
 class TimeoutScraper(BaseScraper):
-
     def scrape(self, target: ScrapeTarget) -> str:
         raise TimeoutError("Website request timed out")
 
 
 class ConnectionFailureScraper(BaseScraper):
-
     def scrape(self, target: ScrapeTarget) -> str:
         raise ConnectionError("Unable to connect")
 
 
 class EmptyContentScraper(BaseScraper):
-
     def scrape(self, target: ScrapeTarget) -> str:
         return "   "
 
 
 class ApplicationErrorScraper(BaseScraper):
-
     def scrape(self, target: ScrapeTarget) -> str:
         raise ScrapingError("Original application error")
 
