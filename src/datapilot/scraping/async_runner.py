@@ -1,4 +1,3 @@
-
 import asyncio
 from time import perf_counter
 
@@ -39,9 +38,7 @@ async def execute_async_scrape(
                 url=target.url,
             )
 
-            raise ScrapingError(
-                f"Failed to scrape website: {target.url}"
-            ) from error
+            raise ScrapingError(f"Failed to scrape website: {target.url}") from error
 
         except DataPilotError:
             logger.exception(
@@ -66,9 +63,7 @@ async def execute_async_scrape(
                 url=target.url,
             )
 
-            raise ScrapingError(
-                f"Scraper returned empty content: {target.url}"
-            )
+            raise ScrapingError(f"Scraper returned empty content: {target.url}")
 
         duration_ms = round(
             (perf_counter() - start_time) * 1000,
@@ -98,9 +93,6 @@ async def execute_multiple_scrapes(
 
     semaphore = asyncio.Semaphore(max_concurrency)
 
-    tasks = [
-        execute_async_scrape(scraper, target, semaphore)
-        for target in targets
-    ]
+    tasks = [execute_async_scrape(scraper, target, semaphore) for target in targets]
 
     return await asyncio.gather(*tasks)
