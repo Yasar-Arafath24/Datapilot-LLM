@@ -3,6 +3,7 @@ import time
 
 import pytest
 
+from datapilot.core.exceptions import EmptyScrapeContentError
 from datapilot.scraping.async_runner import (
     execute_async_scrape,
     execute_multiple_scrapes,
@@ -79,7 +80,7 @@ async def test_semaphore_limits_concurrency():
 async def test_empty_content_raises_scraping_error():
     semaphore = asyncio.Semaphore(1)
 
-    with pytest.raises(Exception, match="empty content"):
+    with pytest.raises(EmptyScrapeContentError, match="empty content"):
         await execute_async_scrape(
             EmptyScraper(),
             create_targets()[0],

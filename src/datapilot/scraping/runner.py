@@ -1,6 +1,7 @@
 from datapilot.core.exceptions import DataPilotError, ScrapingError
 from datapilot.core.logging import get_logger
 from datapilot.scraping.base import BaseScraper
+from datapilot.scraping.executor import ScrapeExecutor
 from datapilot.scraping.models import ScrapeTarget
 
 logger = get_logger(__name__)
@@ -9,8 +10,11 @@ logger = get_logger(__name__)
 def execute_scrape(
     scraper: BaseScraper,
     target: ScrapeTarget,
+    executor: ScrapeExecutor | None = None,
 ) -> str:
     """Execute a scraper with application-level error handling."""
+
+    active_executor = executor or ScrapeExecutor()
 
     logger.info(
         "scraping_started",
@@ -19,16 +23,15 @@ def execute_scrape(
     )
 
     try:
-        content = scraper.scrape(target)
+        content = active_executor.execute(scraper, target)
 
-    except (TimeoutError, ConnectionError) as error:
+    except ScrapingError:
         logger.exception(
             "scraping_failed",
             source=target.source_name,
             url=target.url,
         )
-
-        raise ScrapingError(f"Failed to scrape website: {target.url}") from error
+        raise
 
     except DataPilotError:
         logger.exception(
@@ -37,15 +40,6 @@ def execute_scrape(
             url=target.url,
         )
         raise
-
-    if not content.strip():
-        logger.error(
-            "scraping_empty_content",
-            source=target.source_name,
-            url=target.url,
-        )
-
-        raise ScrapingError(f"Scraper returned empty content: {target.url}")
 
     logger.info(
         "scraping_completed",

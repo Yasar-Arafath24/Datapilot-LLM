@@ -1,6 +1,7 @@
 import pytest
 
 from datapilot.scraping.base import BaseScraper
+from datapilot.scraping.executor import ScrapeExecutor
 from datapilot.scraping.models import ScrapeTarget
 from datapilot.services.scraping_service import ScrapingService
 
@@ -43,6 +44,17 @@ def test_service_accepts_different_scraper() -> None:
     assert result == "Dynamic website content"
 
 
+def test_service_accepts_injected_executor() -> None:
+    scraper = StaticTestScraper()
+    executor = ScrapeExecutor()
+    service = ScrapingService(
+        scraper=scraper,
+        executor=executor,
+    )
+
+    assert service._executor is executor
+
+
 @pytest.mark.asyncio
 async def test_service_scrapes_multiple_targets() -> None:
     scraper = StaticTestScraper()
@@ -58,6 +70,31 @@ async def test_service_scrapes_multiple_targets() -> None:
 
     results = await service.scrape_many(targets)
 
+    assert results == [
+        "Static website content",
+        "Static website content",
+    ]
+
+
+@pytest.mark.asyncio
+async def test_service_uses_injected_executor_for_multiple_scrapes() -> None:
+    scraper = StaticTestScraper()
+    executor = ScrapeExecutor()
+
+    service = ScrapingService(
+        scraper=scraper,
+        executor=executor,
+        max_concurrency=2,
+    )
+
+    targets = [
+        ScrapeTarget("https://example.com", "Example"),
+        ScrapeTarget("https://example.org", "Example Org"),
+    ]
+
+    results = await service.scrape_many(targets)
+
+    assert len(results) == 2
     assert results == [
         "Static website content",
         "Static website content",

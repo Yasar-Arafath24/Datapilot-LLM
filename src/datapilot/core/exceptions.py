@@ -20,3 +20,7 @@ class DatabaseError(DataPilotError):
 
 class ScrapingError(DataPilotError):
     """Raised when a web scraping operation fails."""
+
+
+class EmptyScrapeContentError(ScrapingError):
+    """Raised when a scraper returns empty content."""
