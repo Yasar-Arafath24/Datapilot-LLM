@@ -7,6 +7,7 @@ from scrapy.http import Response
 from datapilot.scraping.scrapy_engine.settings import (
     build_scrapy_settings,
 )
+from datapilot.scraping.spiders.html_spider import HTMLSpider
 from datapilot.scraping.spiders.metadata_spider import MetadataSpider
 
 
@@ -54,6 +55,31 @@ class ScrapyEngineRunner:
         process = CrawlerProcess(settings=self._settings)
 
         crawler = process.create_crawler(MetadataSpider)
+
+        crawler.signals.connect(
+            self._collect_item,
+            signal=signals.item_scraped,
+        )
+
+        process.crawl(crawler, start_url=start_url)
+        process.start()
+
+        return list(self._collected_items)
+
+    def crawl_html(self, start_url: str) -> list[dict[str, Any]]:
+        """Fetch raw HTML from a website using the HTML spider."""
+
+        if self._has_run:
+            raise RuntimeError(
+                "ScrapyEngineRunner is single-use. "
+                "Create a new runner for another crawl."
+            )
+
+        self._has_run = True
+
+        process = CrawlerProcess(settings=self._settings)
+
+        crawler = process.create_crawler(HTMLSpider)
 
         crawler.signals.connect(
             self._collect_item,

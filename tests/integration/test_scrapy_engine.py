@@ -20,22 +20,58 @@ class LocalWebsiteHandler(BaseHTTPRequestHandler):
             status = 200
 
         else:
-            content = b"""
-            <!DOCTYPE html>
-            <html>
-                <head>
-                    <title>DataPilot Local Test</title>
-                    <meta
-                        name="description"
-                        content="Local integration test website"
-                    >
-                </head>
-                <body>
-                    <h1>Integration Heading</h1>
-                    <h1>Second Heading</h1>
-                </body>
-            </html>
-            """
+            content = dedent(
+                """
+                <!DOCTYPE html>
+                <html>
+                    <head>
+                        <title>DataPilot Local Test</title>
+                        <meta
+                            name="description"
+                            content="Local integration test website"
+                        >
+                    </head>
+                    <body>
+                        <nav>
+                            <a href="/navigation">Navigation</a>
+                        </nav>
+
+                        <main>
+                            <h1>Integration Heading</h1>
+                            <h1>Second Heading</h1>
+
+                            <p>
+                                DataPilot AI extracts structured information
+                                from websites using automated web scraping.
+                            </p>
+
+                            <a href="/careers">Career Opportunities</a>
+
+                            <img
+                                src="/images/logo.png"
+                                alt="DataPilot Logo"
+                            >
+
+                            <table>
+                                <tr>
+                                    <th>Technology</th>
+                                    <th>Category</th>
+                                </tr>
+                                <tr>
+                                    <td>Python</td>
+                                    <td>Programming</td>
+                                </tr>
+                            </table>
+
+                            <ul>
+                                <li>Web Scraping</li>
+                                <li>Data Extraction</li>
+                            </ul>
+                        </main>
+                    </body>
+                </html>
+                """
+            ).encode("utf-8")
             status = 200
 
         self.send_response(status)
@@ -159,3 +195,140 @@ def test_scrapy_engine_crawls_local_website(
         "Second Heading",
     ]
     assert item["source_url"] == local_website
+
+
+def test_html_extraction_pipeline(
+    local_website: str,
+) -> None:
+    """Verify Scrapy fetching and BeautifulSoup extraction together."""
+
+    project_root = Path(__file__).resolve().parents[2]
+
+    environment = os.environ.copy()
+
+    source_path = str(project_root / "src")
+    existing_pythonpath = environment.get("PYTHONPATH", "")
+
+    environment["PYTHONPATH"] = (
+        source_path
+        if not existing_pythonpath
+        else source_path + os.pathsep + existing_pythonpath
+    )
+
+    script = dedent(
+        """
+        import json
+        import sys
+        from dataclasses import asdict
+
+        from datapilot.scraping.html_service import (
+            HTMLExtractionService,
+        )
+        from datapilot.scraping.models import ScrapeTarget
+        from datapilot.scraping.scrapy_engine.runner import (
+            ScrapyEngineRunner,
+        )
+
+        target = ScrapeTarget(
+            url=sys.argv[1],
+            source_name="Local Integration Website",
+        )
+
+        runner = ScrapyEngineRunner(
+            download_timeout=10,
+            download_delay=0,
+            concurrent_requests=1,
+        )
+
+        service = HTMLExtractionService(runner=runner)
+
+        result = service.extract(target)
+
+        print(
+            "DATAPILOT_RESULT="
+            + json.dumps(asdict(result))
+        )
+        """
+    )
+
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            script,
+            local_website,
+        ],
+        cwd=project_root,
+        env=environment,
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+
+    assert result.returncode == 0, (
+        f"Extraction subprocess failed.\n"
+        f"STDOUT:\n{result.stdout}\n"
+        f"STDERR:\n{result.stderr}"
+    )
+
+    result_line = next(
+        (
+            line
+            for line in result.stdout.splitlines()
+            if line.startswith("DATAPILOT_RESULT=")
+        ),
+        None,
+    )
+
+    assert result_line is not None, (
+        f"Extraction result was not produced.\n"
+        f"STDOUT:\n{result.stdout}\n"
+        f"STDERR:\n{result.stderr}"
+    )
+
+    extracted = json.loads(result_line.removeprefix("DATAPILOT_RESULT="))
+
+    assert extracted["title"] == "DataPilot Local Test"
+
+    assert extracted["description"] == ("Local integration test website")
+
+    assert extracted["headings"] == [
+        "Integration Heading",
+        "Second Heading",
+    ]
+
+    assert extracted["paragraphs"] == [
+        (
+            "DataPilot AI extracts structured information "
+            "from websites using automated web scraping."
+        )
+    ]
+
+    assert {
+        "text": "Career Opportunities",
+        "url": local_website + "careers",
+    } in extracted["links"]
+
+    assert {
+        "src": local_website + "images/logo.png",
+        "alt": "DataPilot Logo",
+    } in extracted["images"]
+
+    assert extracted["tables"] == [
+        {
+            "headers": ["Technology", "Category"],
+            "rows": [["Python", "Programming"]],
+        }
+    ]
+
+    assert extracted["lists"] == [
+        {
+            "type": "ul",
+            "items": ["Web Scraping", "Data Extraction"],
+        }
+    ]
+
+    assert "DataPilot AI extracts structured information" in (extracted["main_content"])
+
+    assert "Career Opportunities" in extracted["text"]
