@@ -1,8 +1,12 @@
+from unittest.mock import Mock
+
 import pytest
 from scrapy import Spider
 from scrapy.http import HtmlResponse, Request
+from scrapy.settings import Settings
 
 from datapilot.scraping.scrapy_engine.runner import ScrapyEngineRunner
+from datapilot.scraping.spiders.multi_page_spider import MultiPageHTMLSpider
 
 
 def test_engine_runner_initializes() -> None:
@@ -55,3 +59,65 @@ def test_engine_runner_rejects_repeated_execution() -> None:
 
     with pytest.raises(RuntimeError, match="single-use"):
         runner.crawl_metadata("https://example.com")
+
+
+def test_engine_runner_crawls_website_with_limits(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    process = Mock()
+    captured_settings: Settings | None = None
+
+    def create_process(settings: Settings) -> Mock:
+        nonlocal captured_settings
+        captured_settings = settings
+        return process
+
+    monkeypatch.setattr(
+        "datapilot.scraping.scrapy_engine.runner.CrawlerProcess",
+        create_process,
+    )
+
+    runner = ScrapyEngineRunner()
+
+    assert (
+        runner.crawl_website(
+            "https://example.com",
+            max_depth=3,
+            max_pages=5,
+        )
+        == []
+    )
+
+    assert captured_settings is not None
+    assert captured_settings.getint("DEPTH_LIMIT") == 3
+    assert captured_settings.getint("CLOSESPIDER_PAGECOUNT") == 6
+    process.create_crawler.assert_called_once_with(MultiPageHTMLSpider)
+    process.crawl.assert_called_once_with(
+        process.create_crawler.return_value,
+        start_url="https://example.com",
+        max_depth=3,
+        max_pages=5,
+    )
+    process.start.assert_called_once_with()
+
+
+@pytest.mark.parametrize(
+    ("max_depth", "max_pages", "message"),
+    [
+        (-1, 10, "Maximum depth cannot be negative"),
+        (2, 0, "Maximum pages must be at least 1"),
+    ],
+)
+def test_engine_runner_rejects_invalid_website_limits(
+    max_depth: int,
+    max_pages: int,
+    message: str,
+) -> None:
+    runner = ScrapyEngineRunner()
+
+    with pytest.raises(ValueError, match=message):
+        runner.crawl_website(
+            "https://example.com",
+            max_depth=max_depth,
+            max_pages=max_pages,
+        )

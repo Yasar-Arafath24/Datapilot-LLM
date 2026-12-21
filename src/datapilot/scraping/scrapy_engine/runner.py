@@ -9,6 +9,9 @@ from datapilot.scraping.scrapy_engine.settings import (
 )
 from datapilot.scraping.spiders.html_spider import HTMLSpider
 from datapilot.scraping.spiders.metadata_spider import MetadataSpider
+from datapilot.scraping.spiders.multi_page_spider import (
+    MultiPageHTMLSpider,
+)
 
 
 class ScrapyEngineRunner:
@@ -87,6 +90,54 @@ class ScrapyEngineRunner:
         )
 
         process.crawl(crawler, start_url=start_url)
+        process.start()
+
+        return list(self._collected_items)
+
+    def crawl_website(
+        self,
+        start_url: str,
+        max_depth: int = 2,
+        max_pages: int = 10,
+    ) -> list[dict[str, Any]]:
+        """Crawl multiple internal pages within configured limits."""
+
+        if self._has_run:
+            raise RuntimeError(
+                "ScrapyEngineRunner is single-use. "
+                "Create a new runner for another crawl."
+            )
+
+        if max_depth < 0:
+            raise ValueError("Maximum depth cannot be negative")
+
+        if max_pages < 1:
+            raise ValueError("Maximum pages must be at least 1")
+
+        self._has_run = True
+
+        crawl_settings = self._settings.copy()
+
+        crawl_settings.set("DEPTH_LIMIT", max_depth)
+        # Scrapy also counts its robots.txt response toward this limit.
+        crawl_settings.set("CLOSESPIDER_PAGECOUNT", max_pages + 1)
+
+        process = CrawlerProcess(settings=crawl_settings)
+
+        crawler = process.create_crawler(MultiPageHTMLSpider)
+
+        crawler.signals.connect(
+            self._collect_item,
+            signal=signals.item_scraped,
+        )
+
+        process.crawl(
+            crawler,
+            start_url=start_url,
+            max_depth=max_depth,
+            max_pages=max_pages,
+        )
+
         process.start()
 
         return list(self._collected_items)
