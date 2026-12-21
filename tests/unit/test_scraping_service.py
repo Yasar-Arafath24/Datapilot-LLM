@@ -107,3 +107,20 @@ def test_service_rejects_invalid_concurrency() -> None:
             scraper=StaticTestScraper(),
             max_concurrency=0,
         )
+
+
+def test_service_rejects_invalid_scrape_timeout() -> None:
+    with pytest.raises(ValueError, match="scrape_timeout"):
+        ScrapingService(
+            scraper=StaticTestScraper(),
+            scrape_timeout=0,
+        )
+
+
+def test_service_accepts_disabled_scrape_timeout() -> None:
+    service = ScrapingService(
+        scraper=StaticTestScraper(),
+        scrape_timeout=None,
+    )
+
+    assert service._scrape_timeout is None

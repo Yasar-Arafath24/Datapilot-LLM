@@ -6,9 +6,13 @@ import threading
 from collections.abc import Iterator
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from socket import socket
 from textwrap import dedent
 
 import pytest
+
+from datapilot.core.exceptions import ScrapingError, ScrapingTimeoutError
+from datapilot.scraping.scrapy_engine.runner import ScrapyEngineRunner
 
 
 class LocalWebsiteHandler(BaseHTTPRequestHandler):
@@ -18,6 +22,9 @@ class LocalWebsiteHandler(BaseHTTPRequestHandler):
         if self.path == "/robots.txt":
             content = b"User-agent: *\nAllow: /\n"
             status = 200
+        elif self.path == "/missing":
+            content = b"Page not found"
+            status = 404
 
         else:
             content = dedent(
@@ -332,3 +339,55 @@ def test_html_extraction_pipeline(
     assert "DataPilot AI extracts structured information" in (extracted["main_content"])
 
     assert "Career Opportunities" in extracted["text"]
+
+
+def test_scrapy_runner_reports_http_errors(
+    local_website: str,
+) -> None:
+    runner = ScrapyEngineRunner(
+        download_delay=0,
+        concurrent_requests=1,
+        execution_timeout=20,
+    )
+
+    with pytest.raises(ScrapingError, match="Scrapy worker exited") as raised:
+        runner.crawl_html(local_website + "missing")
+
+    assert "HTTP 404" in str(raised.value)
+
+
+def test_scrapy_runner_reports_connection_failures() -> None:
+    with socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        unused_port = listener.getsockname()[1]
+
+    runner = ScrapyEngineRunner(
+        download_timeout=1,
+        download_delay=0,
+        concurrent_requests=1,
+        execution_timeout=20,
+    )
+
+    with pytest.raises(ScrapingError, match="Scrapy worker exited") as raised:
+        runner.crawl_html(f"http://127.0.0.1:{unused_port}/")
+
+    assert "Scrapy download failed" in str(raised.value)
+    assert any(
+        error_name in str(raised.value)
+        for error_name in ("ConnectionRefusedError", "DownloadTimeoutError")
+    )
+
+
+def test_scrapy_runner_timeout_terminates_worker(
+    local_website: str,
+) -> None:
+    runner = ScrapyEngineRunner(
+        download_delay=0,
+        concurrent_requests=1,
+        execution_timeout=0.05,
+    )
+
+    with pytest.raises(ScrapingTimeoutError, match="exceeded") as raised:
+        runner.crawl_html(local_website)
+
+    assert isinstance(raised.value.__cause__, subprocess.TimeoutExpired)

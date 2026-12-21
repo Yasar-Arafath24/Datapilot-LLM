@@ -22,5 +22,9 @@ class ScrapingError(DataPilotError):
     """Raised when a web scraping operation fails."""
 
 
+class ScrapingTimeoutError(ScrapingError):
+    """Raised when a scraping operation exceeds its execution timeout."""
+
+
 class EmptyScrapeContentError(ScrapingError):
     """Raised when a scraper returns empty content."""

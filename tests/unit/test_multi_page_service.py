@@ -2,7 +2,11 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from datapilot.core.exceptions import ExtractionError, ScrapingError
+from datapilot.core.exceptions import (
+    ExtractionError,
+    ScrapingError,
+    ScrapingTimeoutError,
+)
 from datapilot.scraping.html_parser import BeautifulSoupHTMLParser
 from datapilot.scraping.models import ScrapeTarget
 from datapilot.scraping.multi_page_service import (
@@ -104,6 +108,47 @@ def test_multi_page_service_wraps_crawl_errors(
 
     with pytest.raises(ScrapingError, match="Failed to crawl website"):
         service.extract(target)
+
+
+def test_multi_page_service_preserves_scraping_timeout(
+    target: ScrapeTarget,
+    runner: MagicMock,
+) -> None:
+    timeout_error = ScrapingTimeoutError("Worker timed out")
+    runner.crawl_website.side_effect = timeout_error
+
+    service = MultiPageHTMLExtractionService(runner=runner)
+
+    with pytest.raises(ScrapingTimeoutError) as raised:
+        service.extract(target)
+
+    assert raised.value is timeout_error
+
+
+@pytest.mark.parametrize(
+    ("max_depth", "max_pages", "message"),
+    [
+        (-1, 10, "Maximum depth cannot be negative"),
+        (2, 0, "Maximum pages must be at least 1"),
+    ],
+)
+def test_multi_page_service_rejects_invalid_limits(
+    target: ScrapeTarget,
+    runner: MagicMock,
+    max_depth: int,
+    max_pages: int,
+    message: str,
+) -> None:
+    service = MultiPageHTMLExtractionService(runner=runner)
+
+    with pytest.raises(ValueError, match=message):
+        service.extract(
+            target,
+            max_depth=max_depth,
+            max_pages=max_pages,
+        )
+
+    runner.crawl_website.assert_not_called()
 
 
 def test_multi_page_service_rejects_empty_html(

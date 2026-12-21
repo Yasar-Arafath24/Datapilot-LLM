@@ -4,7 +4,11 @@ from datapilot.scraping.models import ScrapeTarget
 
 
 class BaseScraper(ABC):
-    """Common interface for all DataPilot scraping engines."""
+    """Interface for synchronous scrapers used by the async thread runner.
+
+    Implementations shared across concurrent calls must be thread-safe.
+    Reactor-based Scrapy crawls use ``ScrapyEngineRunner`` instead.
+    """
 
     @abstractmethod
     def scrape(self, target: ScrapeTarget) -> str:

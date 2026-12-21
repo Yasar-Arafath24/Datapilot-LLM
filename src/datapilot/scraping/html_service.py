@@ -27,6 +27,8 @@ class HTMLExtractionService:
         try:
             results = self._runner.crawl_html(target.url)
 
+        except ScrapingError:
+            raise
         except Exception as error:
             raise ScrapingError(f"Failed to fetch website: {target.url}") from error
 

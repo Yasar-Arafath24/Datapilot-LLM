@@ -5,6 +5,7 @@ import pytest
 from datapilot.core.exceptions import (
     ExtractionError,
     ScrapingError,
+    ScrapingTimeoutError,
 )
 from datapilot.scraping.html_parser import (
     BeautifulSoupHTMLParser,
@@ -84,6 +85,21 @@ def test_html_service_handles_fetch_failure(
 
     with pytest.raises(ScrapingError):
         service.extract(target)
+
+
+def test_html_service_preserves_scraping_timeout(
+    target: ScrapeTarget,
+    mock_runner: Mock,
+) -> None:
+    timeout_error = ScrapingTimeoutError("Worker timed out")
+    mock_runner.crawl_html.side_effect = timeout_error
+
+    service = HTMLExtractionService(runner=mock_runner)
+
+    with pytest.raises(ScrapingTimeoutError) as raised:
+        service.extract(target)
+
+    assert raised.value is timeout_error
 
 
 def test_html_service_handles_parsing_failure(

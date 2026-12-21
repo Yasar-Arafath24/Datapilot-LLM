@@ -1,6 +1,10 @@
+import httpx
 import pytest
 
-from datapilot.core.exceptions import EmptyScrapeContentError, ScrapingError
+from datapilot.core.exceptions import (
+    EmptyScrapeContentError,
+    ScrapingError,
+)
 from datapilot.scraping.base import BaseScraper
 from datapilot.scraping.executor import ScrapeExecutor
 from datapilot.scraping.models import ScrapeTarget
@@ -19,6 +23,14 @@ class TimeoutScraper(BaseScraper):
 class EmptyScraper(BaseScraper):
     def scrape(self, target: ScrapeTarget) -> str:
         return " "
+
+
+class HttpxFailureScraper(BaseScraper):
+    def __init__(self, error: httpx.HTTPError) -> None:
+        self.error = error
+
+    def scrape(self, target: ScrapeTarget) -> str:
+        raise self.error
 
 
 def create_target() -> ScrapeTarget:
@@ -59,3 +71,33 @@ def test_executor_rejects_empty_content() -> None:
             EmptyScraper(),
             create_target(),
         )
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        httpx.ConnectError(
+            "connection failed",
+            request=httpx.Request("GET", "https://example.com"),
+        ),
+        httpx.ReadTimeout(
+            "request timed out",
+            request=httpx.Request("GET", "https://example.com"),
+        ),
+        httpx.HTTPStatusError(
+            "unexpected status",
+            request=httpx.Request("GET", "https://example.com"),
+            response=httpx.Response(503),
+        ),
+    ],
+)
+def test_executor_wraps_httpx_failures_with_cause(
+    error: httpx.HTTPError,
+) -> None:
+    with pytest.raises(ScrapingError) as raised:
+        ScrapeExecutor().execute(
+            HttpxFailureScraper(error),
+            create_target(),
+        )
+
+    assert raised.value.__cause__ is error

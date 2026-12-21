@@ -40,6 +40,12 @@ class MultiPageHTMLExtractionService:
     ) -> list[MultiPageExtractionResult]:
         """Crawl a website and parse every collected page."""
 
+        if max_depth < 0:
+            raise ValueError("Maximum depth cannot be negative")
+
+        if max_pages < 1:
+            raise ValueError("Maximum pages must be at least 1")
+
         try:
             results = self._runner.crawl_website(
                 start_url=target.url,
@@ -47,6 +53,8 @@ class MultiPageHTMLExtractionService:
                 max_pages=max_pages,
             )
 
+        except ScrapingError:
+            raise
         except Exception as error:
             raise ScrapingError(f"Failed to crawl website: {target.url}") from error
 

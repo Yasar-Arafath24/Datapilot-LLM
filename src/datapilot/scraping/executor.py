@@ -1,3 +1,5 @@
+import httpx
+
 from datapilot.core.exceptions import EmptyScrapeContentError, ScrapingError
 from datapilot.scraping.base import BaseScraper
 from datapilot.scraping.models import ScrapeTarget
@@ -16,7 +18,7 @@ class ScrapeExecutor:
         try:
             content = scraper.scrape(target)
 
-        except (TimeoutError, ConnectionError) as error:
+        except (TimeoutError, ConnectionError, httpx.HTTPError) as error:
             raise ScrapingError(f"Failed to scrape website: {target.url}") from error
 
         if not content.strip():
