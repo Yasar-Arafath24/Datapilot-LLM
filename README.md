@@ -40,6 +40,31 @@ data quality, and stores the results in a relational database.
 The application follows a modular monolithic architecture
 with independently organized application components.
 
+## Website Extraction
+
+Static extraction remains the default. From an async context, opt into
+browser-rendered extraction for pages that populate content with JavaScript:
+
+```python
+from datapilot.scraping.extraction_strategy import (
+    ExtractionMode,
+    HTMLExtractionStrategy,
+)
+from datapilot.scraping.models import ScrapeTarget
+
+result = await HTMLExtractionStrategy().extract(
+    ScrapeTarget("https://example.com", "Example"),
+    mode=ExtractionMode.DYNAMIC,
+    wait_for_selector="main",
+)
+```
+
+Dynamic extraction requires the Playwright Chromium browser. Install it once
+in the active Python environment with
+`python -m playwright install chromium`. Bounded next-page, page-number,
+load-more, and infinite-scroll options are available through
+`PlaywrightHTMLExtractionService.extract_pages`.
+
 ## Development Status
 
 Currently under active development.
