@@ -8,6 +8,11 @@ import pytest
 import pytest_asyncio
 
 from datapilot.core.exceptions import ScrapingError, ScrapingTimeoutError
+from datapilot.discovery.link_discovery import (
+    LinkDiscoveryMode,
+    LinkDiscoveryService,
+    PlaywrightHTMLLinkProvider,
+)
 from datapilot.scraping.models import ScrapeTarget
 from datapilot.scraping.playwright_engine.browser_manager import (
     PlaywrightBrowserManager,
@@ -186,6 +191,26 @@ async def test_dynamic_service_extracts_javascript_content(
     assert result.images == [
         {"src": dynamic_website + "/images/logo.png", "alt": "Logo"}
     ]
+
+
+@pytest.mark.asyncio(loop_scope="module")
+async def test_dynamic_link_provider_finds_javascript_generated_anchors(
+    dynamic_website: str,
+    shared_browser_manager: PlaywrightBrowserManager,
+) -> None:
+    provider = PlaywrightHTMLLinkProvider(browser_manager=shared_browser_manager)
+    service = LinkDiscoveryService(dynamic_provider=provider)
+
+    links = await service.discover(
+        ScrapeTarget(dynamic_website + "/", "Dynamic Test"),
+        mode=LinkDiscoveryMode.DYNAMIC,
+        wait_for_selector="#content a",
+    )
+
+    assert len(links) == 1
+    assert links[0].source_url == dynamic_website + "/"
+    assert links[0].url == dynamic_website + "/next/1"
+    assert links[0].anchor_text == "Next page"
 
 
 @pytest.mark.asyncio(loop_scope="module")

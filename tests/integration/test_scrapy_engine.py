@@ -12,6 +12,8 @@ from textwrap import dedent
 import pytest
 
 from datapilot.core.exceptions import ScrapingError, ScrapingTimeoutError
+from datapilot.discovery.link_discovery import ScrapyHTMLLinkProvider
+from datapilot.scraping.models import ScrapeTarget
 from datapilot.scraping.scrapy_engine.runner import ScrapyEngineRunner
 
 
@@ -391,3 +393,16 @@ def test_scrapy_runner_timeout_terminates_worker(
         runner.crawl_html(local_website)
 
     assert isinstance(raised.value.__cause__, subprocess.TimeoutExpired)
+
+
+def test_scrapy_link_provider_extracts_internal_navigation_links(
+    local_website: str,
+) -> None:
+    provider = ScrapyHTMLLinkProvider()
+
+    links = provider.discover(ScrapeTarget(local_website, "Local Integration Website"))
+
+    assert {(link.url, link.anchor_text) for link in links} >= {
+        (local_website + "navigation", "Navigation"),
+        (local_website + "careers", "Career Opportunities"),
+    }
