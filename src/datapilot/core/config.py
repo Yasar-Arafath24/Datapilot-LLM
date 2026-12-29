@@ -18,6 +18,7 @@ class Settings(BaseSettings):
 
     LLM_PROVIDER: str = "gemini"
     LLM_MODEL: str = "gemini-3.8-flash"
+    LLM_FALLBACK_MODEL: str = "gemini-3.5-flash-lite"
     GEMINI_API_KEY: SecretStr | None = None
 
     @field_validator("LLM_PROVIDER")
@@ -37,6 +38,16 @@ class Settings(BaseSettings):
 
         if not model:
             raise ValueError("LLM_MODEL cannot be empty.")
+
+        return model
+
+    @field_validator("LLM_FALLBACK_MODEL")
+    @classmethod
+    def validate_llm_fallback_model(cls, value: str) -> str:
+        model = value.strip()
+
+        if not model:
+            raise ValueError("LLM_FALLBACK_MODEL cannot be empty.")
 
         return model
 
