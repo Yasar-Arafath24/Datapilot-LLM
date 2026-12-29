@@ -4,35 +4,33 @@ from google import genai
 from google.genai import errors, types
 from pydantic import SecretStr
 
-from datapilot.services import gemini_service
+from datapilot.llm.providers import gemini
 
 
 def build_mocked_service(
     monkeypatch: pytest.MonkeyPatch,
     handler: httpx.MockTransport,
-) -> tuple[gemini_service.GeminiService, httpx.AsyncClient]:
+) -> tuple[gemini.GeminiService, httpx.AsyncClient]:
     http_client = httpx.AsyncClient(transport=handler)
-    real_client = gemini_service.genai.Client
+    real_client = gemini.genai.Client
 
-    def create_client(
-        *, api_key: str, http_options: types.HttpOptions
-    ) -> genai.Client:
+    def create_client(*, api_key: str, http_options: types.HttpOptions) -> genai.Client:
         http_options.httpx_async_client = http_client
         return real_client(api_key=api_key, http_options=http_options)
 
     monkeypatch.setattr(
-        gemini_service.settings,
+        gemini.settings,
         "GEMINI_API_KEY",
         SecretStr("test-key"),
     )
-    monkeypatch.setattr(gemini_service.settings, "LLM_MODEL", "gemini-3.8-flash")
+    monkeypatch.setattr(gemini.settings, "LLM_MODEL", "gemini-3.8-flash")
     monkeypatch.setattr(
-        gemini_service.settings,
+        gemini.settings,
         "LLM_FALLBACK_MODEL",
         "gemini-3.5-flash-lite",
     )
-    monkeypatch.setattr(gemini_service.genai, "Client", create_client)
-    return gemini_service.GeminiService(), http_client
+    monkeypatch.setattr(gemini.genai, "Client", create_client)
+    return gemini.GeminiService(), http_client
 
 
 def success_response(request: httpx.Request) -> httpx.Response:
@@ -118,9 +116,7 @@ async def test_generate_text_falls_back_after_primary_503(
     )
     try:
         assert await service.generate_text("extract this job") == "job extracted"
-        assert requested_models == ["gemini-3.8-flash"] * 4 + [
-            "gemini-3.5-flash-lite"
-        ]
+        assert requested_models == ["gemini-3.8-flash"] * 4 + ["gemini-3.5-flash-lite"]
     finally:
         await http_client.aclose()
 

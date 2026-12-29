@@ -2,9 +2,10 @@ from google import genai
 from google.genai import errors, types
 
 from datapilot.core.config import settings
+from datapilot.llm.providers.base import LLMProvider
 
 
-class GeminiService:
+class GeminiService(LLMProvider):
     """Service for interacting with Google's Gemini API."""
 
     def __init__(self) -> None:

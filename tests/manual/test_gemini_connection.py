@@ -1,6 +1,6 @@
 import asyncio
 
-from datapilot.services.gemini_service import GeminiService
+from datapilot.llm.providers import GeminiService
 
 
 async def main() -> None:
