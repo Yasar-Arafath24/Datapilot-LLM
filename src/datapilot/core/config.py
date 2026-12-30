@@ -1,4 +1,4 @@
-from pydantic import SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -19,6 +19,10 @@ class Settings(BaseSettings):
     LLM_PROVIDER: str = "gemini"
     LLM_MODEL: str = "gemini-3.8-flash"
     LLM_FALLBACK_MODEL: str = "gemini-3.5-flash-lite"
+    LLM_MAX_CONCURRENCY: int = Field(default=5, ge=1, le=16)
+    LLM_MAX_OUTPUT_TOKENS: int = Field(default=4096, ge=1)
+    LLM_RETRY_ATTEMPTS: int = Field(default=4, ge=1, le=10)
+    LLM_REQUEST_TIMEOUT_MS: int = Field(default=30000, ge=1000, le=300000)
     GEMINI_API_KEY: SecretStr | None = None
 
     @field_validator("LLM_PROVIDER")

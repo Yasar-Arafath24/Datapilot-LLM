@@ -18,14 +18,15 @@ class HTMLExtractionService:
         runner: ScrapyEngineRunner | None = None,
         parser: BeautifulSoupHTMLParser | None = None,
     ) -> None:
-        self._runner = runner or ScrapyEngineRunner()
+        self._runner = runner
         self._parser = parser or BeautifulSoupHTMLParser()
 
     def extract(self, target: ScrapeTarget) -> HTMLExtractionResult:
         """Fetch a webpage and return its structured content."""
 
         try:
-            results = self._runner.crawl_html(target.url)
+            runner = self._runner or ScrapyEngineRunner()
+            results = runner.crawl_html(target.url)
 
         except ScrapingError:
             raise
