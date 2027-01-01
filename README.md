@@ -16,7 +16,7 @@ data quality, and stores the results in a relational database.
 - Adaptive schema discovery
 - Data validation and normalization
 - Entity resolution and deduplication
-- PostgreSQL integration
+- MariaDB integration
 - Automated analytics and reporting
 - Incremental extraction and monitoring
 
@@ -29,7 +29,7 @@ data quality, and stores the results in a relational database.
 - BeautifulSoup
 - LangGraph
 - Pydantic
-- PostgreSQL
+- MariaDB
 - Redis
 - SQLAlchemy
 - Alembic

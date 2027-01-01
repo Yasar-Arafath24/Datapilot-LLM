@@ -24,6 +24,7 @@ class Settings(BaseSettings):
     LLM_RETRY_ATTEMPTS: int = Field(default=4, ge=1, le=10)
     LLM_REQUEST_TIMEOUT_MS: int = Field(default=30000, ge=1000, le=300000)
     GEMINI_API_KEY: SecretStr | None = None
+    DATABASE_URL: SecretStr
 
     @field_validator("LLM_PROVIDER")
     @classmethod
